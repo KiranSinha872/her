@@ -18,6 +18,17 @@ const VIDEOS: VideoItem[] = [
   { id: 'v3', src: '/videos/video3.mp4', poster: '/marquee/4.webp' },
 ];
 
+function playWithAudioFallback(vid: HTMLVideoElement) {
+  vid.muted = false;
+  const p = vid.play();
+  if (p !== undefined) {
+    p.catch(() => {
+      vid.muted = true;
+      vid.play().catch(() => {});
+    });
+  }
+}
+
 interface StickyVideoCardProps {
   video: VideoItem;
   index: number;
@@ -133,10 +144,7 @@ export function ProjectsSection() {
     if (desktopActiveIndex === null) return;
 
     const activeVid = desktopVideoRefs.current[desktopActiveIndex];
-    if (!activeVid) return;
-
-    activeVid.muted = false;
-    activeVid.play().catch(() => {});
+    if (activeVid) playWithAudioFallback(activeVid);
   }, [desktopActiveIndex]);
 
   // Mobile carousel visibility & active slide tracking
@@ -165,13 +173,42 @@ export function ProjectsSection() {
     mobileVideoRefs.current.forEach((vid, i) => {
       if (!vid) return;
       if (mobileInView && i === mobileActiveIndex && window.innerWidth < 768) {
-        vid.muted = true;
-        vid.play().catch(() => {});
+        playWithAudioFallback(vid);
       } else {
         vid.pause();
+        vid.muted = true;
       }
     });
   }, [mobileInView, mobileActiveIndex]);
+
+  // Unlock unmuted audio on first user gesture anywhere on the page
+  useEffect(() => {
+    const unlockAudio = () => {
+      const isMobile = window.innerWidth < 768;
+      if (isMobile && mobileInView) {
+        const vid = mobileVideoRefs.current[mobileActiveIndex];
+        if (vid) {
+          vid.muted = false;
+          vid.play().catch(() => {});
+        }
+      } else if (!isMobile && desktopActiveIndex !== null) {
+        const vid = desktopVideoRefs.current[desktopActiveIndex];
+        if (vid) {
+          vid.muted = false;
+          vid.play().catch(() => {});
+        }
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, [mobileInView, mobileActiveIndex, desktopActiveIndex]);
 
   return (
     <section
@@ -208,7 +245,6 @@ export function ProjectsSection() {
                 src={video.src}
                 poster={video.poster}
                 playsInline
-                muted
                 loop
                 preload="none"
                 className="w-full aspect-[4/5] rounded-xl object-cover bg-black"
@@ -231,7 +267,7 @@ export function ProjectsSection() {
         </div>
       </div>
 
-      {/* Desktop Sticky-Stacking Videos (unchanged) */}
+      {/* Desktop Sticky-Stacking Videos */}
       <div ref={containerRef} className="hidden md:block relative">
         {VIDEOS.map((video, index) => (
           <StickyVideoCard

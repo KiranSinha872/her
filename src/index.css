@@ -69,6 +69,23 @@
   display: none;
 }
 
+@keyframes marquee-left {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+@keyframes marquee-right {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-marquee-left {
+    animation: marquee-left 28s linear infinite;
+  }
+  .animate-marquee-right {
+    animation: marquee-right 28s linear infinite;
+  }
+}
+
 /* Hero portrait — mobile-first flow, absolute centered on sm+ */
 .hero-portrait-wrap {
   position: relative;
